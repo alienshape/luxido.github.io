@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lorenzo Franco — Automazione · Impiantistica · Teatro</title>
+<meta name="description" content="Impresa installatrice abilitata DM 37/08. Automazione industriale, system integration, OEM, teatro. Padova, Veneto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Space+Grotesk:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#050607;
+  --bg-2:#0a0c0e;
+  --ink:#e8ecef;
+  --ink-dim:#8a9199;
+  --ink-mute:#4a5058;
+  --accent:#00ff9c;
+  --accent-2:#5eead4;
+  --warn:#ff5c4d;
+  --line:rgba(232,236,239,.08);
+  --line-hot:rgba(0,255,156,.35);
+  --grid:rgba(0,255,156,.04);
+  --mono:'JetBrains Mono', ui-monospace, monospace;
+  --sans:'Space Grotesk', system-ui, sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-weight:300;
+  line-height:1.5;
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+  cursor:crosshair;
+}
+a{color:inherit;text-decoration:none}
+::selection{background:var(--accent);color:var(--bg)}
+
+/* ================ GLOBAL FX ================ */
+#bg-canvas{
+  position:fixed;inset:0;width:100%;height:100%;
+  z-index:0;pointer-events:none;opacity:.55;
+}
+.grid-overlay{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:80px 80px;
+  mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);
+}
+.scanline{
+  position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:repeating-linear-gradient(
+    to bottom,
+    transparent 0,transparent 3px,
+    rgba(255,255,255,.015) 3px,rgba(255,255,255,.015) 4px
+  );
+  mix-blend-mode:overlay;
+}
+.noise{
+  position:fixed;inset:0;z-index:3;pointer-events:none;opacity:.03;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence baseFrequency='0.9' numOctaves='3'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>");
+}
+
+main{position:relative;z-index:10}
+
+/* ================ NAV / BAR ================ */
+.top-bar{
+  position:fixed;top:0;left:0;right:0;z-index:50;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:20px 32px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--ink-dim);
+  background:linear-gradient(to bottom,rgba(5,6,7,.9),transparent);
+  backdrop-filter:blur(4px);
+}
+.top-bar .mark{color:var(--ink);font-weight:500}
+.top-bar .mark span{color:var(--accent)}
+.top-bar nav{display:flex;gap:24px}
+.top-bar nav a{position:relative;transition:color .2s}
+.top-bar nav a:hover{color:var(--accent)}
+.top-bar nav a::before{content:'→ ';opacity:0;transition:opacity .2s}
+.top-bar nav a:hover::before{opacity:1}
+
+.side-rail{
+  position:fixed;left:20px;top:50%;transform:translateY(-50%);z-index:40;
+  font-family:var(--mono);font-size:10px;letter-spacing:.2em;
+  color:var(--ink-mute);writing-mode:vertical-rl;text-orientation:mixed;
+}
+.side-rail::before{content:'';display:block;width:1px;height:40px;background:var(--line);margin:0 auto 12px}
+.side-rail::after{content:'';display:block;width:1px;height:40px;background:var(--line);margin:12px auto 0}
+
+.status-bar{
+  position:fixed;bottom:0;left:0;right:0;z-index:50;
+  display:flex;justify-content:space-between;align-items:center;
+  padding:14px 32px;
+  font-family:var(--mono);font-size:10px;letter-spacing:.15em;text-transform:uppercase;
+  color:var(--ink-mute);
+  border-top:1px solid var(--line);
+  background:rgba(5,6,7,.85);backdrop-filter:blur(8px);
+}
+.status-bar .dot{
+  display:inline-block;width:6px;height:6px;border-radius:50%;
+  background:var(--accent);margin-right:8px;
+  box-shadow:0 0 8px var(--accent);
+  animation:pulse 2s infinite;
+}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.status-bar .coords span{color:var(--ink-dim)}
+
+/* ================ SECTIONS ================ */
+section{
+  position:relative;
+  min-height:100vh;
+  padding:140px 32px 100px;
+  max-width:1400px;margin:0 auto;
+}
+.sec-label{
+  display:flex;align-items:center;gap:16px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.25em;
+  color:var(--accent);text-transform:uppercase;
+  margin-bottom:40px;
+}
+.sec-label::before{
+  content:'';width:40px;height:1px;background:var(--accent);
+}
+.sec-num{color:var(--ink-mute)}
+
+/* ================ HERO ================ */
+#hero{
+  min-height:100vh;
+  display:flex;flex-direction:column;justify-content:center;
+  padding-top:80px;
+  position:relative;
+}
+.hero-oscillo{
+  width:100%;height:120px;margin-bottom:40px;
+  opacity:.9;
+}
+.hero-title{
+  font-family:var(--sans);
+  font-weight:300;
+  font-size:clamp(44px,9vw,140px);
+  line-height:.95;
+  letter-spacing:-.03em;
+  margin-bottom:32px;
+}
+.hero-title .line{display:block;overflow:hidden}
+.hero-title .line span{
+  display:block;
+  transform:translateY(100%);
+  animation:riseIn 1.2s cubic-bezier(.16,1,.3,1) forwards;
+}
+.hero-title .line:nth-child(1) span{animation-delay:.2s}
+.hero-title .line:nth-child(2) span{animation-delay:.35s}
+.hero-title .line:nth-child(3) span{animation-delay:.5s}
+@keyframes riseIn{to{transform:translateY(0)}}
+
+.hero-title em{
+  font-style:normal;
+  color:var(--accent);
+  font-weight:400;
+}
+.hero-title .glitch{
+  position:relative;
+  display:inline-block;
+}
+.hero-title .slash{color:var(--ink-mute);margin:0 .2em;font-weight:200}
+
+.hero-meta{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:32px;
+  margin-top:80px;
+  padding-top:32px;
+  border-top:1px solid var(--line);
+  font-family:var(--mono);font-size:11px;letter-spacing:.15em;
+  text-transform:uppercase;color:var(--ink-dim);
+  opacity:0;animation:fadeIn 1s ease .9s forwards;
+}
+.hero-meta .k{color:var(--ink-mute);display:block;margin-bottom:8px;font-size:9px}
+.hero-meta .v{color:var(--ink);font-size:13px;letter-spacing:.05em;text-transform:none;font-family:var(--sans)}
+.hero-meta .v b{color:var(--accent);font-weight:500}
+@keyframes fadeIn{to{opacity:1}}
+
+.scroll-prompt{
+  position:absolute;bottom:60px;left:32px;right:32px;
+  display:flex;justify-content:space-between;align-items:flex-end;
+  font-family:var(--mono);font-size:10px;letter-spacing:.2em;
+  color:var(--ink-mute);text-transform:uppercase;
+  opacity:0;animation:fadeIn 1s ease 1.2s forwards;
+}
+.scroll-prompt .arrow{
+  display:inline-block;width:1px;height:50px;
+  background:linear-gradient(to bottom,transparent,var(--accent));
+  position:relative;
+}
+.scroll-prompt .arrow::after{
+  content:'';position:absolute;bottom:0;left:50%;
+  width:6px;height:6px;border-right:1px solid var(--accent);border-bottom:1px solid var(--accent);
+  transform:translateX(-50%) rotate(45deg);
+}
+
+/* ================ SERVICES ================ */
+.services{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:1px;
+  background:var(--line);
+  border:1px solid var(--line);
+  margin-top:60px;
+}
+.service{
+  background:var(--bg);
+  padding:40px 36px;
+  position:relative;
+  min-height:340px;
+  display:flex;flex-direction:column;
+  transition:background .4s;
+  cursor:default;
+}
+.service:hover{background:var(--bg-2)}
+.service:hover .svc-graphic path,
+.service:hover .svc-graphic circle,
+.service:hover .svc-graphic line,
+.service:hover .svc-graphic rect{
+  stroke:var(--accent);
+}
+.svc-head{
+  display:flex;justify-content:space-between;align-items:flex-start;
+  margin-bottom:28px;
+}
+.svc-num{
+  font-family:var(--mono);font-size:11px;color:var(--ink-mute);
+  letter-spacing:.15em;
+}
+.svc-tag{
+  font-family:var(--mono);font-size:9px;letter-spacing:.2em;
+  color:var(--accent);text-transform:uppercase;
+  border:1px solid var(--line-hot);padding:4px 8px;
+}
+.svc-graphic{
+  width:100%;height:100px;margin-bottom:24px;
+}
+.svc-graphic path,.svc-graphic circle,.svc-graphic line,.svc-graphic rect{
+  stroke:var(--ink-dim);
+  fill:none;
+  stroke-width:1;
+  transition:stroke .4s;
+}
+.svc-title{
+  font-size:26px;font-weight:400;letter-spacing:-.01em;
+  margin-bottom:12px;
+  line-height:1.15;
+}
+.svc-desc{
+  color:var(--ink-dim);font-size:14px;line-height:1.6;
+  margin-bottom:auto;
+}
+.svc-list{
+  list-style:none;margin-top:20px;
+  font-family:var(--mono);font-size:11px;
+  color:var(--ink-mute);
+}
+.svc-list li{padding:4px 0;display:flex;gap:8px}
+.svc-list li::before{content:'+';color:var(--accent)}
+
+/* ================ MANIFESTO ================ */
+.manifesto-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:80px;
+  margin-top:40px;
+}
+.manifesto-lead{
+  font-size:clamp(22px,2.4vw,32px);
+  font-weight:300;line-height:1.3;
+  letter-spacing:-.01em;
+  color:var(--ink);
+}
+.manifesto-lead em{color:var(--accent);font-style:normal}
+.principles{
+  list-style:none;
+  counter-reset:p;
+}
+.principles li{
+  counter-increment:p;
+  padding:24px 0;
+  border-bottom:1px solid var(--line);
+  display:grid;grid-template-columns:50px 1fr;gap:20px;
+  opacity:0;transform:translateY(20px);
+  transition:opacity .8s,transform .8s;
+}
+.principles li.in-view{opacity:1;transform:translateY(0)}
+.principles li:nth-child(1){transition-delay:.05s}
+.principles li:nth-child(2){transition-delay:.15s}
+.principles li:nth-child(3){transition-delay:.25s}
+.principles li:nth-child(4){transition-delay:.35s}
+.principles li:nth-child(5){transition-delay:.45s}
+.principles li:nth-child(6){transition-delay:.55s}
+.principles li::before{
+  content:counter(p,decimal-leading-zero);
+  font-family:var(--mono);font-size:11px;color:var(--accent);
+  letter-spacing:.1em;padding-top:4px;
+}
+.principles b{
+  display:block;font-weight:500;font-size:18px;
+  margin-bottom:6px;letter-spacing:-.01em;
+}
+.principles span{color:var(--ink-dim);font-size:14px;line-height:1.5}
+
+/* ================ CONTACT ================ */
+#contact{padding-bottom:140px}
+.contact-hero{
+  font-size:clamp(48px,7vw,100px);
+  font-weight:300;line-height:1;letter-spacing:-.03em;
+  margin-bottom:60px;
+}
+.contact-hero em{color:var(--accent);font-style:normal}
+.contact-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:0;
+  border-top:1px solid var(--line);
+  border-bottom:1px solid var(--line);
+}
+.contact-item{
+  padding:32px 28px 32px 0;
+  border-right:1px solid var(--line);
+}
+.contact-item:last-child{border-right:none;padding-right:0}
+.contact-item .k{
+  font-family:var(--mono);font-size:10px;letter-spacing:.2em;
+  color:var(--ink-mute);text-transform:uppercase;margin-bottom:12px;
+  display:flex;align-items:center;gap:8px;
+}
+.contact-item .k::before{
+  content:'';width:8px;height:8px;border:1px solid var(--accent);
+  display:inline-block;
+}
+.contact-item .v{
+  font-size:18px;color:var(--ink);
+}
+.contact-item .v a:hover{color:var(--accent)}
+.contact-item .sub{
+  color:var(--ink-dim);font-size:13px;margin-top:6px;
+  font-family:var(--mono);
+}
+
+.footer-mark{
+  margin-top:100px;
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--mono);font-size:10px;letter-spacing:.2em;
+  color:var(--ink-mute);text-transform:uppercase;
+}
+
+/* scroll indicator vertical */
+.scroll-line{
+  position:fixed;top:0;right:0;width:2px;height:100vh;z-index:40;
+  background:var(--line);
+}
+.scroll-line::before{
+  content:'';position:absolute;top:0;left:0;width:100%;height:0;
+  background:linear-gradient(to bottom,var(--accent),var(--accent-2));
+  box-shadow:0 0 12px var(--accent);
+}
+
+/* ================ RESPONSIVE ================ */
+@media (max-width:900px){
+  .top-bar{padding:16px 20px;font-size:10px}
+  .top-bar nav{gap:16px}
+  .side-rail{display:none}
+  section{padding:120px 20px 80px}
+  .services{grid-template-columns:1fr}
+  .manifesto-grid{grid-template-columns:1fr;gap:40px}
+  .contact-grid{grid-template-columns:1fr}
+  .contact-item{border-right:none;border-bottom:1px solid var(--line);padding:24px 0}
+  .contact-item:last-child{border-bottom:none}
+  .hero-meta{grid-template-columns:1fr 1fr;gap:20px}
+  .scroll-prompt{left:20px;right:20px;bottom:70px}
+  .status-bar{padding:12px 20px;font-size:9px}
+  .status-bar .coords{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- Background layers -->
+<canvas id="bg-canvas"></canvas>
+<div class="grid-overlay"></div>
+<div class="scanline"></div>
+<div class="noise"></div>
+<div class="scroll-line"><div class="scroll-fill" style="position:absolute;top:0;left:0;width:100%;height:0;background:linear-gradient(to bottom,var(--accent),var(--accent-2));box-shadow:0 0 12px var(--accent)"></div></div>
+
+<!-- Top bar -->
+<header class="top-bar">
+  <div class="mark">LF<span>·</span>TEC</div>
+  <nav>
+    <a href="#services">01·Servizi</a>
+    <a href="#manifesto">02·Metodo</a>
+    <a href="#contact">03·Contatti</a>
+  </nav>
+</header>
+
+<!-- Side rail -->
+<aside class="side-rail">PADOVA · 45.4064° N · 11.8768° E</aside>
+
+<main>
+
+<!-- ============ HERO ============ -->
+<section id="hero">
+  <div class="sec-label"><span class="sec-num">00 //</span> INIT_SESSION · IMPRESA ATTIVA DAL 13.04.2026</div>
+
+  <svg class="hero-oscillo" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="wg" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="var(--accent)" stop-opacity="0"/>
+        <stop offset=".5" stop-color="var(--accent)" stop-opacity="1"/>
+        <stop offset="1" stop-color="var(--accent)" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <path id="osc-path" d="M0,60 L1200,60" stroke="url(#wg)" stroke-width="1.5" fill="none"/>
+  </svg>
+
+  <h1 class="hero-title">
+    <span class="line"><span>Installare. <em>Integrare.</em></span></span>
+    <span class="line"><span>Mettere in servizio.</span></span>
+    <span class="line"><span>Senza <em>ambiguità.</em></span></span>
+  </h1>
+
+  <div class="hero-meta">
+    <div><span class="k">// OPERATORE</span><span class="v">Lorenzo Franco</span></div>
+    <div><span class="k">// SEDE</span><span class="v">Padova, Veneto</span></div>
+    <div><span class="k">// ABILITAZIONE</span><span class="v"><b>DM 37/08</b> · Lett. A</span></div>
+    <div><span class="k">// STATUS</span><span class="v"><b>● ATTIVO</b></span></div>
+  </div>
+
+  <div class="scroll-prompt">
+    <span>▾ SCROLL PER ESPLORARE</span>
+    <span class="arrow"></span>
+    <span>REC <span id="time">--:--:--</span></span>
+  </div>
+</section>
+
+<!-- ============ SERVICES ============ -->
+<section id="services">
+  <div class="sec-label"><span class="sec-num">01 //</span> PERIMETRO OPERATIVO</div>
+
+  <div class="services">
+
+    <article class="service">
+      <div class="svc-head">
+        <span class="svc-num">/ 01</span>
+        <span class="svc-tag">PLC · HMI · SCADA</span>
+      </div>
+      <svg class="svc-graphic" viewBox="0 0 400 100">
+        <path d="M0,50 Q50,10 100,50 T200,50 T300,50 T400,50" stroke-width="1.2"/>
+        <circle cx="100" cy="50" r="3"/>
+        <circle cx="200" cy="50" r="3"/>
+        <circle cx="300" cy="50" r="3"/>
+      </svg>
+      <h3 class="svc-title">Automazione & System Integration</h3>
+      <p class="svc-desc">Integro sistemi PLC, HMI e supervisione. Configuro, metto in servizio, collaudo. Trasformo progetti in linee funzionanti.</p>
+      <ul class="svc-list">
+        <li>Programmazione PLC Siemens · TIA Portal</li>
+        <li>Commissioning e collaudo funzionale</li>
+        <li>Retrofit e aggiornamenti sistemi esistenti</li>
+      </ul>
+    </article>
+
+    <article class="service">
+      <div class="svc-head">
+        <span class="svc-num">/ 02</span>
+        <span class="svc-tag">DM 37/08 · DiCo</span>
+      </div>
+      <svg class="svc-graphic" viewBox="0 0 400 100">
+        <rect x="10" y="20" width="60" height="60"/>
+        <line x1="70" y1="50" x2="140" y2="50"/>
+        <rect x="140" y="35" width="40" height="30"/>
+        <line x1="180" y1="50" x2="260" y2="50"/>
+        <circle cx="280" cy="50" r="20"/>
+        <line x1="300" y1="50" x2="390" y2="50"/>
+        <line x1="260" y1="50" x2="260" y2="80"/>
+        <line x1="250" y1="80" x2="270" y2="80"/>
+      </svg>
+      <h3 class="svc-title">Impiantistica elettrica industriale</h3>
+      <p class="svc-desc">Installatore abilitato DM 37/08 Lett. A. Realizzo, modifico, amplio impianti industriali. Rilascio Dichiarazione di Conformità per le opere eseguite.</p>
+      <ul class="svc-list">
+        <li>Quadri di distribuzione e protezione</li>
+        <li>Cablaggi industriali</li>
+        <li>Prove elettriche · PE, isolamento, rigidità</li>
+      </ul>
+    </article>
+
+    <article class="service">
+      <div class="svc-head">
+        <span class="svc-num">/ 03</span>
+        <span class="svc-tag">OEM · BORDO MACCHINA</span>
+      </div>
+      <svg class="svc-graphic" viewBox="0 0 400 100">
+        <path d="M20,50 L80,50 L80,20 L160,20 L160,50 L240,50 L240,80 L320,80 L320,50 L380,50" stroke-width="1.2"/>
+        <circle cx="80" cy="50" r="2.5"/>
+        <circle cx="160" cy="50" r="2.5"/>
+        <circle cx="240" cy="50" r="2.5"/>
+        <circle cx="320" cy="50" r="2.5"/>
+      </svg>
+      <h3 class="svc-title">Supporto OEM</h3>
+      <p class="svc-desc">Quadri e cablaggi bordo macchina su specifica costruttore. Supporto tecnico in FAT e SAT presso il cliente finale.</p>
+      <ul class="svc-list">
+        <li>Cablaggio quadro e cablaggio campo</li>
+        <li>Dichiarazione di Corretto Montaggio</li>
+        <li>Pacchetti giornate · continuità operativa</li>
+      </ul>
+    </article>
+
+    <article class="service">
+      <div class="svc-head">
+        <span class="svc-num">/ 04</span>
+        <span class="svc-tag">LIGHT SYSTEM · CEI 64-8</span>
+      </div>
+      <svg class="svc-graphic" viewBox="0 0 400 100">
+        <circle cx="60" cy="50" r="8"/>
+        <line x1="60" y1="50" x2="380" y2="10"/>
+        <line x1="60" y1="50" x2="380" y2="30"/>
+        <line x1="60" y1="50" x2="380" y2="50"/>
+        <line x1="60" y1="50" x2="380" y2="70"/>
+        <line x1="60" y1="50" x2="380" y2="90"/>
+      </svg>
+      <h3 class="svc-title">Teatro & Spettacolo</h3>
+      <p class="svc-desc">Light system design in chiave tecnica. Impianti temporanei, distribuzione, programmazione console, integrazione audio/video.</p>
+      <ul class="svc-list">
+        <li>Impianti temporanei · CEI 64-8 Sez. 711</li>
+        <li>Programmazione console luci</li>
+        <li>Assistenza tecnica allestimento e repliche</li>
+      </ul>
+    </article>
+
+  </div>
+</section>
+
+<!-- ============ MANIFESTO ============ -->
+<section id="manifesto">
+  <div class="sec-label"><span class="sec-num">02 //</span> METODO · COME LAVORO</div>
+
+  <div class="manifesto-grid">
+    <div>
+      <p class="manifesto-lead">
+        Non un elettricista generalista. Non un programmatore puro.<br><br>
+        <em>Un tecnico abilitato che integra, installa, mette in servizio.</em><br><br>
+        <span style="color:var(--ink-dim);font-size:.75em">Con documentazione tracciabile per ogni intervento.</span>
+      </p>
+    </div>
+
+    <ol class="principles">
+      <li>
+        <div>
+          <b>Metodo prima della velocità</b>
+          <span>Ogni intervento segue una procedura chiara. L'improvvisazione è un rischio, non una soluzione.</span>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Chiarezza prima dell'opportunità</b>
+          <span>Un incarico ambiguo è più costoso di un incarico rifiutato.</span>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Responsabilità su ciò che controllo</b>
+          <span>Nessuna firma, dichiarazione o impegno su opere non realizzate o verificate direttamente.</span>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Rispetto dei ruoli tecnici</b>
+          <span>Il progettista progetta. L'installatore installa. Il costruttore costruisce. I confini non sono negoziabili.</span>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Documentazione sempre</b>
+          <span>Ciò che non è documentato non è difendibile. Ogni intervento produce un'evidenza scritta.</span>
+        </div>
+      </li>
+      <li>
+        <div>
+          <b>Sicurezza come prerequisito</b>
+          <span>Se un lavoro non può essere svolto in sicurezza, non viene svolto.</span>
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ CONTACT ============ -->
+<section id="contact">
+  <div class="sec-label"><span class="sec-num">03 //</span> INIZIA UN DIALOGO</div>
+
+  <h2 class="contact-hero">
+    Problema tecnico<br>
+    chiaro? <em>Parliamone.</em>
+  </h2>
+
+  <div class="contact-grid">
+    <div class="contact-item">
+      <div class="k">E-MAIL</div>
+      <div class="v"><a href="mailto:lorenzo.franco@mail.com">lorenzo.franco@mail.com</a></div>
+      <div class="sub">Risposta entro 24h lavorative</div>
+    </div>
+    <div class="contact-item">
+      <div class="k">SEDE</div>
+      <div class="v">Padova, Veneto</div>
+      <div class="sub">Operativo su PD · VI · TV · VR</div>
+    </div>
+    <div class="contact-item">
+      <div class="k">P. IVA · CCIAA</div>
+      <div class="v">In attivazione</div>
+      <div class="sub">DM 37/08 Lett. A · ATECO 43.21.01</div>
+    </div>
+  </div>
+
+  <div class="footer-mark">
+    <span>© 2026 LF·TEC — IMPRESA INDIVIDUALE ARTIGIANA</span>
+    <span>REGIME FORFETTARIO · L.190/2014</span>
+  </div>
+</section>
+
+</main>
+
+<!-- Status bar -->
+<footer class="status-bar">
+  <div><span class="dot"></span>SYS · OPERATIVO</div>
+  <div class="coords">LAT 45.4064 N · LNG 11.8768 E · ALT 12m</div>
+  <div>v2.026.04 · LF·TEC</div>
+</footer>
+
+<script>
+/* ============ OSCILLOSCOPE HERO LINE ============ */
+(() => {
+  const path = document.getElementById('osc-path');
+  if(!path) return;
+  let t = 0;
+  function tick(){
+    t += .015;
+    const pts = [];
+    for(let x=0; x<=1200; x+=8){
+      const decay = Math.exp(-Math.abs(x-600)/500);
+      const y = 60 + Math.sin(x*0.02 + t) * 25 * decay
+                   + Math.sin(x*0.05 - t*1.3) * 12 * decay
+                   + (Math.random()-.5) * 1.5 * decay;
+      pts.push(`${x},${y}`);
+    }
+    path.setAttribute('d','M' + pts.join(' L'));
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+/* ============ BG CANVAS — NODES + CONNECTIONS ============ */
+(() => {
+  const c = document.getElementById('bg-canvas');
+  const ctx = c.getContext('2d');
+  let W, H, nodes = [];
+  const NUM = Math.min(80, Math.floor((window.innerWidth*window.innerHeight)/18000));
+
+  function resize(){
+    W = c.width = window.innerWidth * devicePixelRatio;
+    H = c.height = window.innerHeight * devicePixelRatio;
+    c.style.width = window.innerWidth + 'px';
+    c.style.height = window.innerHeight + 'px';
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  for(let i=0;i<NUM;i++){
+    nodes.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      vx:(Math.random()-.5)*0.3*devicePixelRatio,
+      vy:(Math.random()-.5)*0.3*devicePixelRatio,
+      r: (1 + Math.random()*1.5)*devicePixelRatio
+    });
+  }
+
+  const mouse = {x:-9999,y:-9999};
+  window.addEventListener('mousemove', e => {
+    mouse.x = e.clientX*devicePixelRatio;
+    mouse.y = e.clientY*devicePixelRatio;
+  });
+  window.addEventListener('mouseleave', () => {mouse.x=-9999;mouse.y=-9999});
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+
+    for(const n of nodes){
+      n.x += n.vx; n.y += n.vy;
+      if(n.x<0||n.x>W) n.vx*=-1;
+      if(n.y<0||n.y>H) n.vy*=-1;
+
+      // mouse attraction
+      const dx = mouse.x - n.x, dy = mouse.y - n.y;
+      const d = Math.hypot(dx,dy);
+      if(d < 200*devicePixelRatio){
+        n.x += dx/d * .4;
+        n.y += dy/d * .4;
+      }
+    }
+
+    // connections
+    const LIM = 140*devicePixelRatio;
+    for(let i=0;i<nodes.length;i++){
+      for(let j=i+1;j<nodes.length;j++){
+        const a=nodes[i], b=nodes[j];
+        const d = Math.hypot(a.x-b.x, a.y-b.y);
+        if(d < LIM){
+          const o = 1 - d/LIM;
+          ctx.strokeStyle = `rgba(0,255,156,${o*0.25})`;
+          ctx.lineWidth = 0.5*devicePixelRatio;
+          ctx.beginPath();
+          ctx.moveTo(a.x,a.y);
+          ctx.lineTo(b.x,b.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // nodes
+    for(const n of nodes){
+      const dm = Math.hypot(n.x-mouse.x, n.y-mouse.y);
+      const hot = dm < 200*devicePixelRatio;
+      ctx.fillStyle = hot ? 'rgba(0,255,156,.9)' : 'rgba(0,255,156,.4)';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ============ SCROLL LINE ============ */
+(() => {
+  const fill = document.querySelector('.scroll-fill');
+  window.addEventListener('scroll', () => {
+    const p = window.scrollY / (document.documentElement.scrollHeight - window.innerHeight);
+    fill.style.height = (p*100) + 'vh';
+  });
+})();
+
+/* ============ PRINCIPLES REVEAL ============ */
+(() => {
+  const io = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if(e.isIntersecting) e.target.classList.add('in-view');
+    });
+  }, {threshold:.25});
+  document.querySelectorAll('.principles li').forEach(el => io.observe(el));
+})();
+
+/* ============ CLOCK ============ */
+(() => {
+  const t = document.getElementById('time');
+  if(!t) return;
+  function up(){
+    const d = new Date();
+    t.textContent = d.toTimeString().slice(0,8);
+  }
+  up(); setInterval(up, 1000);
+})();
+
+/* ============ SMOOTH NAV ============ */
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    const id = a.getAttribute('href').slice(1);
+    const el = document.getElementById(id);
+    if(el){
+      e.preventDefault();
+      el.scrollIntoView({behavior:'smooth', block:'start'});
+    }
+  });
+});
+</script>
+
+</body>
+</html>
